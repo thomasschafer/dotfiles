@@ -1,0 +1,260 @@
+    <header class="hero">
+      <div class="label">Component gallery</div>
+      <h1>Every teach component, <em>in one place</em></h1>
+      <p class="lede">The markup reference for teach pages. Each section shows one family of components, using DNS lookups as a stand-in topic. Copy the markup, not the content.</p>
+      <div class="meta"><span data-reading-time></span><span>Theme: {{THEME_NAME}}</span></div>
+    </header>
+
+    <section id="text">
+      <h2 data-short="Text and callouts">Text, callouts and disclosure</h2>
+      <p class="section-lede">A section opens with an italic one-sentence summary.</p>
+      <p>Body text is set in the theme's serif. Use <code>inline code</code> for identifiers, <strong>bold</strong> sparingly for the term being defined, and <em>italics</em> for emphasis.</p>
+
+      <aside class="callout key"><div>
+        <span class="title">The one idea to hold onto</span>
+        <p>Use a key callout once or twice per page, for the idea everything else hangs on.</p>
+      </div></aside>
+      <aside class="callout tone-2"><div>
+        <p>A plain callout, tinted with a tone, for an aside or a reading tip.</p>
+      </div></aside>
+      <aside class="callout warn"><div>
+        <span class="title">Easy to get wrong</span>
+        <p>A warning callout, for a trap the reader is likely to fall into.</p>
+      </div></aside>
+      <aside class="callout myth"><div>
+        <span class="title">Misconception: "DNS is only asked once per site"</span>
+        <p>Name the wrong belief explicitly, then correct it. Readers who hold it won't notice a correction that doesn't name it.</p>
+      </div></aside>
+
+      <details class="predict">
+        <summary>Before reading on: if a DNS record's TTL is 300 seconds, how long can a resolver keep serving the old address after you change it?</summary>
+        <div><p>Up to five minutes, from whenever it last fetched the record. Predict first, then reveal: committing to a guess makes the answer stick.</p></div>
+      </details>
+
+      <details class="deep">
+        <summary>Going deeper: negative caching</summary>
+        <div><p>Optional depth goes in a collapsed block, so the main path stays short.</p></div>
+      </details>
+
+      <div class="takeaways">
+        <div class="label">In short</div>
+        <ul>
+          <li>End long sections with two or three takeaways.</li>
+          <li>Each one should make sense on its own.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="cards">
+      <h2>Cards, glossary and concepts</h2>
+      <p class="section-lede">Cards group related facts; tones tell categories apart.</p>
+
+      <div class="grid grid-3 numbered">
+        <div class="card" data-n="1"><h4>Ask</h4><p>The browser asks a resolver for the name.</p><span class="label c">Query</span></div>
+        <div class="card tone-2" data-n="2"><h4>Look up</h4><p>The resolver answers from its cache, or asks upstream.</p><span class="label c">Recursion</span></div>
+        <div class="card tone-3" data-n="3"><h4>Answer</h4><p>The address comes back with a TTL.</p><span class="label c">Record</span></div>
+      </div>
+
+      <dl class="glossary">
+        <div><dt>Resolver <span class="label">Recursive resolver</span></dt><dd>The server that does the work of finding an answer for you.</dd></div>
+        <div><dt>TTL <span class="label">Time to live</span></dt><dd>How long an answer may be cached, in seconds.</dd></div>
+        <div><dt>Record</dt><dd>One fact in DNS, e.g. <code>A example.com 93.184.216.34</code>.</dd></div>
+      </dl>
+
+      <div class="grid grid-3">
+        <article class="card concept tone-1">
+          <span class="badge">A</span>
+          <h3>Address record</h3>
+          <p class="analogy">A street address for a name.</p>
+          <dl>
+            <div><dt>Maps</dt><dd>A name to an IPv4 address.</dd></div>
+            <div><dt>Usage</dt><dd><div class="meter"><span class="on"></span><span class="on"></span><span class="on"></span></div></dd></div>
+          </dl>
+        </article>
+        <article class="card concept tone-2">
+          <span class="badge">CNAME</span>
+          <h3>Alias record</h3>
+          <p class="analogy">"Ask for them instead."</p>
+          <dl>
+            <div><dt>Maps</dt><dd>A name to another name.</dd></div>
+            <div><dt>Usage</dt><dd><div class="meter"><span class="on"></span><span class="on"></span><span></span></div></dd></div>
+          </dl>
+        </article>
+        <article class="card concept tone-3">
+          <span class="badge">TXT</span>
+          <h3>Text record</h3>
+          <p class="analogy">A noticeboard on the front door.</p>
+          <dl>
+            <div><dt>Maps</dt><dd>A name to arbitrary text.</dd></div>
+            <div><dt>Usage</dt><dd><div class="meter"><span class="on"></span><span></span><span></span></div></dd></div>
+          </dl>
+        </article>
+      </div>
+    </section>
+
+    <section id="diagrams">
+      <h2>Diagrams</h2>
+      <p class="section-lede">Hand-written inline SVG, coloured only through classes so it follows the theme.</p>
+      <figure>
+        <div class="card">
+          <svg viewBox="0 0 860 220" role="img" aria-label="Browser asks resolver; resolver answers from cache or asks the authoritative server">
+            <rect x="20" y="60" width="200" height="100" rx="6" class="s-box"/>
+            <text x="120" y="88" text-anchor="middle" class="ui t-faint" font-size="10.5">CLIENT</text>
+            <text x="120" y="114" text-anchor="middle" font-size="16" font-weight="600">Browser</text>
+            <text x="120" y="136" text-anchor="middle" class="t-muted" font-size="12.5">wants example.com</text>
+
+            <path d="M222 110 L 318 110" class="s-line-accent flow" marker-end="url(#arrow-accent)"/>
+            <text x="270" y="98" text-anchor="middle" class="t-muted" font-size="12">query</text>
+
+            <rect x="320" y="60" width="220" height="100" rx="6" class="s-box-accent"/>
+            <text x="430" y="88" text-anchor="middle" class="ui t-faint" font-size="10.5">RESOLVER</text>
+            <text x="430" y="114" text-anchor="middle" font-size="16" font-weight="600">Recursive resolver</text>
+            <g class="tone-ok"><rect x="365" y="126" width="130" height="24" rx="12" class="s-tone"/>
+            <text x="430" y="142" text-anchor="middle" class="t-tone" font-size="12" font-weight="600">cache hit?</text></g>
+
+            <path d="M542 110 L 638 110" class="s-line s-dotted" marker-end="url(#arrow)"/>
+            <text x="590" y="98" text-anchor="middle" class="t-muted" font-size="12">on a miss</text>
+
+            <g class="tone-3"><rect x="640" y="60" width="200" height="100" rx="6" class="s-tone"/>
+            <text x="740" y="88" text-anchor="middle" class="ui t-tone" font-size="10.5">AUTHORITATIVE</text>
+            <text x="740" y="114" text-anchor="middle" font-size="16" font-weight="600">Name server</text>
+            <text x="740" y="136" text-anchor="middle" class="t-muted" font-size="12.5">owns the zone</text></g>
+
+            <text x="430" y="200" text-anchor="middle" class="t-faint" font-size="12">Put the takeaway in the caption, not only in the picture.</text>
+          </svg>
+        </div>
+        <figcaption>The caption says what the reader should notice.</figcaption>
+      </figure>
+    </section>
+
+    <section id="anatomy">
+      <h2>Anatomy</h2>
+      <p class="section-lede">Break a string apart and explain each piece on hover.</p>
+      <div class="card anatomy">
+        <div class="parts"><span class="part tone-1" data-label="Scheme" data-explain="How to talk to the server. https means HTTP over TLS.">https</span><span class="sep">://</span><span class="part tone-2" data-default data-label="Host" data-explain="The name DNS resolves to an address. This is the only part DNS ever sees.">docs.example.com</span><span class="part quiet" data-label="Port" data-explain="Omitted, so the scheme's default (443) applies.">:443</span><span class="part tone-3" data-label="Path" data-explain="Which resource on the server. Sent to the server, never to DNS.">/guide/caching</span><span class="part tone-4" data-label="Query" data-explain="Parameters for the resource.">?lang=en</span></div>
+        <div class="explain"></div>
+        <p class="hint">Hover or click any coloured part.</p>
+      </div>
+    </section>
+
+    <section id="tabs">
+      <h2>Tabs and code</h2>
+      <p class="section-lede">Show the same idea in a few forms without making the page longer.</p>
+      <div class="card" data-tabs>
+        <div class="pills" role="tablist">
+          <button class="pill" data-tab="dig">dig</button>
+          <button class="pill" data-tab="python">Python</button>
+        </div>
+        <div data-panel="dig">
+<pre><code><span class="cm"># Ask for the A record, showing the TTL</span>
+dig +noall +answer example.com A
+example.com.  <span class="em">300</span>  IN  A  93.184.216.34</code></pre>
+        </div>
+        <div data-panel="python">
+<pre><code>import socket
+socket.gethostbyname("example.com")  <span class="cm"># uses the OS resolver and its cache</span></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="tables">
+      <h2>Tables</h2>
+      <p class="section-lede">For comparisons across a few fixed properties.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th></th><th class="tone-1">A</th><th class="tone-2">CNAME</th><th class="tone-3">TXT</th></tr></thead>
+          <tbody>
+            <tr><td>Points at an address</td><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td></tr>
+            <tr><td>Allowed at the zone apex</td><td class="yes">Yes</td><td class="no">No</td><td class="yes">Yes</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="annotated">
+      <h2>Annotated code</h2>
+      <p class="section-lede">Link regions of real code or config to notes about them.</p>
+      <div class="annotated">
+<pre><code><span class="hl" data-note="n-name">example.com.</span><span class="hl" data-note="n-ttl">  300</span><span class="hl" data-note="n-type">  IN  A</span><span class="hl" data-note="n-value">  93.184.216.34</span></code></pre>
+        <div class="notes">
+          <div class="note" id="n-name"><span class="label">Name</span><p>The fully qualified name; the trailing dot means "from the root".</p></div>
+          <div class="note" id="n-ttl"><span class="label">TTL</span><p>Seconds this answer may be cached.</p></div>
+          <div class="note" id="n-type"><span class="label">Class and type</span><p>Internet class, address record.</p></div>
+          <div class="note" id="n-value"><span class="label">Value</span><p>The address itself.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sequences">
+      <h2>Steps and distinctions</h2>
+      <p class="section-lede">Steps for a story in order; rows for things that are easily confused.</p>
+      <ol class="steps">
+        <li><h4>Change the record</h4><p>The new address is live on the authoritative server.</p></li>
+        <li class="bad"><h4>Old answers linger</h4><p>Resolvers keep serving the cached address until its TTL runs out.</p></li>
+        <li class="good"><h4>Caches expire</h4><p>Every resolver has fetched the new answer.</p></li>
+      </ol>
+      <div class="rows">
+        <div class="tone-1"><div class="mark">A</div><div><h4>TTL</h4><p>How long a <em>resolver</em> may cache an answer.</p></div></div>
+        <div class="tone-2"><div class="mark">B</div><div><h4>Browser cache</h4><p>A separate cache, with its own rules, in front of the resolver.</p></div></div>
+      </div>
+    </section>
+
+    <section id="playground">
+      <h2>Playground</h2>
+      <p class="section-lede">An interactive model, when fiddling with inputs builds intuition faster than reading.</p>
+      <div class="card playground">
+        <p class="muted small" style="margin-top:0">Label simplified models as simplified.</p>
+        <label for="ttl">TTL (seconds): <span id="ttl-out">300</span></label>
+        <input id="ttl" type="range" min="0" max="3600" step="60" value="300">
+        <label for="age">Seconds since the resolver fetched it</label>
+        <input id="age" type="number" min="0" value="120">
+        <div id="cache-result" class="result" aria-live="polite"></div>
+      </div>
+      <script>
+        (() => {
+          const ttl = document.getElementById("ttl"), age = document.getElementById("age");
+          const out = document.getElementById("cache-result"), ttlOut = document.getElementById("ttl-out");
+          const update = () => {
+            ttlOut.textContent = ttl.value;
+            const hit = Number(age.value) < Number(ttl.value);
+            out.className = "result " + (hit ? "ok" : "no");
+            out.innerHTML = `<div class="verdict">${hit ? "Cache hit" : "Cache miss"}</div><ul><li>${hit ? "The resolver answers from cache; changes made since then aren't visible yet." : "The cached answer has expired, so the resolver asks the authoritative server again."}</li></ul>`;
+          };
+          ttl.addEventListener("input", update);
+          age.addEventListener("input", update);
+          update();
+        })();
+      </script>
+    </section>
+
+    <section id="quiz">
+      <h2>Check yourself</h2>
+      <p class="section-lede">Retrieval practice: open-answer questions and multiple choice.</p>
+      <div class="quiz">
+        <details>
+          <summary><span>Does DNS ever see the path of a URL?</span></summary>
+          <div class="answer"><p><strong>No.</strong> Only the host is resolved; the path goes to the server over the connection.</p></div>
+        </details>
+        <div class="mcq" data-answer="b">
+          <p class="q"><span>You lower a TTL from 3600 to 60 just before a migration. When do resolvers start honouring 60?</span></p>
+          <div class="options">
+            <button data-option="a">Immediately</button>
+            <button data-option="b">Once their cached copy, with the old 3600 TTL, expires</button>
+            <button data-option="c">Never; TTLs only apply to new domains</button>
+          </div>
+          <p class="feedback" data-for="a">Not quite: resolvers holding the old answer keep it for its original TTL. That's why you lower TTLs well ahead of a change.</p>
+          <p class="feedback" data-for="b">Right. Lower the TTL at least one old-TTL period before the migration.</p>
+          <p class="feedback" data-for="c">No: every answer carries its own TTL, so the new value applies to every fetch after the change.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="cheat-sheet">
+      <h2>Cheat sheet</h2>
+      <div class="cheat">
+        <div class="card"><h4>Remember</h4><ul><li>The short list a reader would pin above their desk.</li></ul></div>
+        <div class="card"><h4>Further reading</h4><ul><li><a href="https://datatracker.ietf.org/doc/html/rfc1034">RFC 1034</a></li></ul></div>
+      </div>
+    </section>
+
+    <footer>Footer: sources, and which claims are the author's inference.</footer>

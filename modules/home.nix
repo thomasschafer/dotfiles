@@ -303,10 +303,13 @@ let
     ".codex/skills/review-loop".source = ../skills/review-loop;
     ".claude/skills/explain-diff".source = ../skills/explain-diff;
     ".codex/skills/explain-diff".source = ../skills/explain-diff;
+    ".claude/skills/teach".source = ../skills/teach;
+    ".codex/skills/teach".source = ../skills/teach;
     # Read by both the Antigravity CLI and the desktop app.
     ".gemini/AGENTS.md".source = ../agents/shared.md;
     ".gemini/config/skills/review-loop".source = ../skills/review-loop;
     ".gemini/config/skills/explain-diff".source = ../skills/explain-diff;
+    ".gemini/config/skills/teach".source = ../skills/teach;
     ".claude/keybindings.json".source = ../claude/keybindings.json;
 
     # Atuin

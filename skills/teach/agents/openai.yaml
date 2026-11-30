@@ -1,0 +1,4 @@
+interface:
+  display_name: "Teach"
+  short_description: "Teach a topic with a visual, themed HTML page of diagrams, annotated code and quizzes"
+  default_prompt: "Use $teach to help me understand <topic>."
