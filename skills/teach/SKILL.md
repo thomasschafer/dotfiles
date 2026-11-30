@@ -22,7 +22,7 @@ Teach in the order a learner needs it, not the order the reference docs use. A g
 1. **Hero.** The question the page answers, framed in the reader's terms, with a one or two sentence lede.
 2. **The big picture.** The whole thing at once, at low resolution, usually as a diagram. Name the two or three questions or parts everything else hangs off.
 3. **Vocabulary.** The handful of terms the rest depends on, each with an example value from the running example. Define every term before you use it.
-4. **The mechanics.** One idea per section. Pair each idea with a visual that says the same thing a different way (a diagram, an anatomy breakdown, annotated code, a comparison table). Analogies help when they're precise; say where an analogy breaks down.
+4. **The mechanics.** One idea per section. Pair each idea with a visual that says the same thing a different way (a diagram, an anatomy breakdown, annotated code, a comparison table). For a process with several parties, such as a protocol or a lifecycle, a sequence diagram with numbered steps shows who does what, and when. Analogies help when they're precise; say where an analogy breaks down.
 5. **Distinctions and misconceptions.** Things that are easily confused, pulled apart side by side, and wrong beliefs named explicitly and then corrected. A reader who holds a misconception won't notice a correction that doesn't name it.
 6. **Worked example.** The running example end to end, now that the reader has every piece.
 7. **Explore.** An interactive model, where fiddling with inputs builds intuition faster than prose: a matcher, a simulator, a calculator. Only when it earns its place.
@@ -55,6 +55,8 @@ Rules that keep pages working:
 - **Keep the page self-contained.** No CDNs, web fonts or external scripts, so it opens offline.
 - **Page-specific behaviour goes in its own `<script>`** inside the relevant section. The shared script handles the standard components from markup alone.
 - **Fix styling in the skill, not in the page.** If a component is missing or wrong, add or fix it in `assets/teach.css`, `assets/teach.js` and `assets/components.html` so every future page benefits. A new theme goes in `assets/themes.json`; run `--check` afterwards, which fails if any colour pairing lacks contrast in light or dark mode.
+
+You're welcome to improve or change this skill, its assets and its script whenever you see a way to make pages better, but check with the user before committing or pushing those changes.
 
 ## Check it
 

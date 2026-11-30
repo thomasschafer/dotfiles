@@ -27,7 +27,7 @@
       </div></aside>
 
       <details class="predict">
-        <summary>Before reading on: if a DNS record's TTL is 300 seconds, how long can a resolver keep serving the old address after you change it?</summary>
+        <summary><span>Before reading on: if a DNS record's <code>TTL</code> is 300 seconds, how long can a resolver keep serving the old address after you change it?</span></summary>
         <div><p>Up to five minutes, from whenever it last fetched the record. Predict first, then reveal: committing to a guess makes the answer stick.</p></div>
       </details>
 
@@ -94,7 +94,7 @@
 
     <section id="diagrams">
       <h2>Diagrams</h2>
-      <p class="section-lede">Hand-written inline SVG, coloured only through classes so it follows the theme.</p>
+      <p class="section-lede">Hand-written inline SVG, coloured only through classes so it follows the theme. Add <code>halo</code> to a label that has to cross a line, and use <code>s-life</code> for the lifelines of a sequence diagram.</p>
       <figure>
         <div class="card">
           <svg viewBox="0 0 860 220" role="img" aria-label="Browser asks resolver; resolver answers from cache or asks the authoritative server">
@@ -175,12 +175,18 @@ socket.gethostbyname("example.com")  <span class="cm"># uses the OS resolver and
       <h2>Annotated code</h2>
       <p class="section-lede">Link regions of real code or config to notes about them.</p>
       <div class="annotated">
-<pre><code><span class="hl" data-note="n-name">example.com.</span><span class="hl" data-note="n-ttl">  300</span><span class="hl" data-note="n-type">  IN  A</span><span class="hl" data-note="n-value">  93.184.216.34</span></code></pre>
+<!-- Each .hl is a block covering whole lines: put the line's indentation and its trailing newline inside the span, and start the next line straight after it. -->
+<pre><code>$ORIGIN example.com.
+<span class="hl" data-note="n-ttl">$TTL 300
+</span><span class="hl" data-note="n-a">@       IN  A      93.184.216.34
+www     IN  A      93.184.216.34
+</span>mail    IN  MX 10  mx.example.com.
+<span class="hl" data-note="n-cname">docs    IN  CNAME  example.github.io.
+</span></code></pre>
         <div class="notes">
-          <div class="note" id="n-name"><span class="label">Name</span><p>The fully qualified name; the trailing dot means "from the root".</p></div>
-          <div class="note" id="n-ttl"><span class="label">TTL</span><p>Seconds this answer may be cached.</p></div>
-          <div class="note" id="n-type"><span class="label">Class and type</span><p>Internet class, address record.</p></div>
-          <div class="note" id="n-value"><span class="label">Value</span><p>The address itself.</p></div>
+          <div class="note" id="n-ttl"><span class="label">Default TTL</span><p>Seconds each record below may be cached, unless it sets its own.</p></div>
+          <div class="note" id="n-a"><span class="label">Address records</span><p>The zone apex (<code>@</code>) and <code>www</code> both point at the same address.</p></div>
+          <div class="note" id="n-cname"><span class="label">Alias</span><p>Resolvers follow <code>docs</code> to another name and look that up instead.</p></div>
         </div>
       </div>
     </section>
@@ -208,20 +214,22 @@ socket.gethostbyname("example.com")  <span class="cm"># uses the OS resolver and
         <input id="ttl" type="range" min="0" max="3600" step="60" value="300">
         <label for="age">Seconds since the resolver fetched it</label>
         <input id="age" type="number" min="0" value="120">
+        <label class="check"><input id="flush" type="checkbox"> Flush the resolver's cache</label>
         <div id="cache-result" class="result" aria-live="polite"></div>
       </div>
       <script>
         (() => {
-          const ttl = document.getElementById("ttl"), age = document.getElementById("age");
+          const ttl = document.getElementById("ttl"), age = document.getElementById("age"), flush = document.getElementById("flush");
           const out = document.getElementById("cache-result"), ttlOut = document.getElementById("ttl-out");
           const update = () => {
             ttlOut.textContent = ttl.value;
-            const hit = Number(age.value) < Number(ttl.value);
+            const hit = !flush.checked && Number(age.value) < Number(ttl.value);
             out.className = "result " + (hit ? "ok" : "no");
             out.innerHTML = `<div class="verdict">${hit ? "Cache hit" : "Cache miss"}</div><ul><li>${hit ? "The resolver answers from cache; changes made since then aren't visible yet." : "The cached answer has expired, so the resolver asks the authoritative server again."}</li></ul>`;
           };
           ttl.addEventListener("input", update);
           age.addEventListener("input", update);
+          flush.addEventListener("input", update);
           update();
         })();
       </script>

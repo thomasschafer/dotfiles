@@ -65,7 +65,8 @@ strong { font-weight: 600; }
 .muted { color: var(--muted); }
 .small { font-size: .92rem; }
 
-code, pre, .mono { font-family: var(--font-mono); font-size: .8em; font-feature-settings: normal; }
+/* Not in SVG, where a CSS font-size would override the font-size attribute on every label. */
+code, pre, .mono:not(svg *) { font-family: var(--font-mono); font-size: .8em; font-feature-settings: normal; }
 :not(pre) > code {
   background: var(--code-bg);
   border: 1px solid var(--border);
@@ -293,6 +294,10 @@ svg .t-no { fill: var(--no); }
 .s-line-accent { stroke: var(--accent); stroke-width: 1.8; fill: none; }
 .s-line-tone { stroke: var(--c); stroke-width: 1.6; fill: none; }
 .s-dotted { stroke-dasharray: 3 4; }
+/* A sequence diagram's lifeline, running down from each party. */
+svg .s-life { stroke: var(--border); stroke-width: 1.2; stroke-dasharray: 3 5; }
+/* A label that crosses a line: outlines it in the card colour so it stays readable. */
+svg .halo { paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
 .flow { stroke-dasharray: 5 5; animation: flow 1.2s linear infinite; }
 @keyframes flow { to { stroke-dashoffset: -20; } }
 @media (prefers-reduced-motion: reduce) {
@@ -361,7 +366,7 @@ td.no { color: var(--no); }
 @media (max-width: 760px) { .annotated { grid-template-columns: 1fr; } }
 .annotated pre { margin: 0; }
 .annotated .hl {
-  display: block; margin: 0 -1.2rem; padding: 0 1.2rem; border-left: 3px solid transparent;
+  display: block; margin: 0 -1.2rem; padding: 0 1.2rem 0 calc(1.2rem - 3px); border-left: 3px solid transparent;
   cursor: pointer; transition: background .12s;
 }
 .annotated .hl:hover, .annotated .hl.active { background: var(--accent-soft); border-left-color: var(--accent); }
@@ -418,6 +423,12 @@ td.no { color: var(--no); }
   outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .playground input[type="range"] { padding: 0; accent-color: var(--accent); background: none; border: none; }
+/* A checkbox or radio row: the label reads as body text beside the control. */
+.playground label.check {
+  display: block; margin: .55rem 0; padding-left: 1.6rem;
+  font-family: inherit; font-size: .95rem; letter-spacing: normal; text-transform: none; color: var(--text); font-weight: normal;
+}
+.playground label.check input { width: 1rem; margin: 0 .6rem 0 -1.6rem; padding: 0; vertical-align: -.1em; accent-color: var(--accent); }
 .result { margin-top: 1.1rem; border-radius: var(--radius); padding: 1rem 1.1rem; background: var(--surface-2); }
 .result.ok { background: var(--ok-soft); }
 .result.no { background: var(--no-soft); }
