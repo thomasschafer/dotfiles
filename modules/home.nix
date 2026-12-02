@@ -305,11 +305,14 @@ let
     ".codex/skills/explain-diff".source = ../skills/explain-diff;
     ".claude/skills/teach".source = ../skills/teach;
     ".codex/skills/teach".source = ../skills/teach;
+    ".claude/skills/socratic-tutor".source = ../skills/socratic-tutor;
+    ".codex/skills/socratic-tutor".source = ../skills/socratic-tutor;
     # Read by both the Antigravity CLI and the desktop app.
     ".gemini/AGENTS.md".source = ../agents/shared.md;
     ".gemini/config/skills/review-loop".source = ../skills/review-loop;
     ".gemini/config/skills/explain-diff".source = ../skills/explain-diff;
     ".gemini/config/skills/teach".source = ../skills/teach;
+    ".gemini/config/skills/socratic-tutor".source = ../skills/socratic-tutor;
     ".claude/keybindings.json".source = ../claude/keybindings.json;
 
     # Atuin

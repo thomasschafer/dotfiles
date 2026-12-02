@@ -1,0 +1,5 @@
+repo = "janestreet/agent_skills"
+path = "socratic-tutor"
+commit = "7c6715c29548a3b39d4a9545c698ee4fd17a7213"
+# Upstream's description also triggers on a plain "teach me", which the teach skill covers.
+description = "Structured Socratic tutoring, as a back-and-forth conversation, when the user asks to be tutored, quizzed or drilled to mastery on a topic: diagnostic placement, a skill map with levels 0-5, spaced review, and a final assessment. Trigger phrases: 'tutor me', 'quiz me', 'drill me', 'help me master', 'teach me Socratically'. Not for one-off 'explain X' or 'what is X' questions, nor for a plain 'teach me X', which the teach skill covers with a visual explainer page."

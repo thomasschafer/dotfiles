@@ -1,6 +1,6 @@
 ---
 name: teach
-description: Teach the user a topic with a self-contained, visual HTML page that mixes diagrams, annotated code, interactive explorations and retrieval practice, styled with a different themed palette each time. Use when the user asks you to teach them something, help them understand or learn a concept, explain it visually, or make a learning page or explainer, or when they say they're not clear on how something works and want more than a quick answer.
+description: Teach the user a topic with a self-contained, visual HTML page that mixes diagrams, annotated code, interactive explorations and retrieval practice, styled with a different themed palette each time. Use when the user asks you to teach them something, help them understand or learn a concept, explain it visually, or make a learning page or explainer, or when they say they're not clear on how something works and want more than a quick answer. For a back-and-forth session where the user is tutored, quizzed or drilled to mastery instead, use socratic-tutor.
 ---
 
 # Teach
