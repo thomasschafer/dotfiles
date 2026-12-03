@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# Opens a new Herdr app or Rex tab, tagging it with $HELIX_PANE so
-# tools spawned from it (lazygit, yazi, etc.) can send commands back to the
-# Helix pane that launched them. Called from the Helix keybindings in
-# helix/config.template.toml.
+# Runs a command floating over the current Herdr app tab (or in a new Rex
+# tab), tagging it with $HELIX_PANE so tools spawned from it (lazygit, yazi,
+# etc.) can send commands back to the Helix pane that launched them. Called
+# from the Helix keybindings in helix/config.template.toml.
 
-USAGE="Usage: $(basename "$0") [-e KEY=VALUE]... <command>"
+USAGE="Usage: ${0##*/} [-e KEY=VALUE]... <command>"
 
 ENV_ARGS=()
 while [ "$1" = "-e" ]; do
@@ -37,21 +37,43 @@ fi
 
 if [ -n "$HC_TERMINAL_ID" ]; then
     # The Herdr app's terminals run in herdr-core, which gives each one its
-    # address as $HC_TERMINAL_ID. stay: false runs the argv as given, with
-    # no login shell, and closes the tab when it exits. The core's
-    # environment comes from wherever it was started (maybe the Dock), so
-    # the tab gets this PATH rather than the core's.
-    #
-    # NUL-separated, as jq would read a `-c` given with --args as its own flag.
-    REQUEST=$(printf '%s\0' "${RUN[@]}" "PATH=$PATH" "HELIX_PANE=$HC_TERMINAL_ID" "${ENV_ARGS[@]}" |
-        jq -Rsc --arg folder "$PWD" '{folder: $folder, argv: split("\u0000")[:-1], stay: false}') || exit 1
-    # `do` prints the new IDs on success, which would land in a Helix
-    # scratch buffer, and an error on failure.
-    if ! REPLY=$(herdr-app "do" tab.new "$REQUEST"); then
-        echo "mux-new-window: ${REPLY:-herdr-app do tab.new failed}" >&2
+    # address as $HC_TERMINAL_ID. `hc run` starts the command as a child of
+    # this terminal, without a pane, and the app's terminal.peek floats it
+    # over the tab, closing when the command exits (its "keep" button turns
+    # it into a tab instead). --no-notify stops the core typing notes about
+    # the child into Helix, and --rm drops it from `hc ls` once it exits.
+    # The child gets the core's environment, which comes from wherever it
+    # was started (maybe the Dock), so it gets this PATH rather than the
+    # core's.
+    if ! REPLY=$(hc run --bg --json --no-notify --rm -- "${RUN[@]}" \
+        "PATH=$PATH" "HELIX_PANE=$HC_TERMINAL_ID" "${ENV_ARGS[@]}"); then
+        echo "mux-new-window: ${REPLY:-hc run failed}" >&2
         exit 1
     fi
-    exit 0
+    # Every program start costs tens of milliseconds here, so this reads and
+    # writes the JSON with bash rather than jq. An address (t7, or machine/t7)
+    # needs no escaping, and anything else fails the match.
+    ADDRESS_RE='"address":"([A-Za-z0-9/_-]+)"'
+    if ! [[ "$REPLY" =~ $ADDRESS_RE ]]; then
+        echo "mux-new-window: no address in hc run's reply: $REPLY" >&2
+        exit 1
+    fi
+    TERMINAL="${BASH_REMATCH[1]}"
+    REQUEST=$(printf '{"terminal":"%s"}' "$TERMINAL")
+    # The app hears about new terminals from the core up to a few hundred
+    # milliseconds after `hc run` returns, and until then terminal.peek says
+    # there's no such terminal. Each try takes long enough to pace the retries
+    # without a sleep. Output is captured either way, as it would land in a
+    # Helix scratch buffer.
+    for ((try = 0; try < 100; try++)); do
+        if REPLY=$(herdr-app "do" terminal.peek "$REQUEST" 2>&1); then
+            exit 0
+        fi
+        [[ "$REPLY" == *"no running terminal"* ]] || break
+    done
+    echo "mux-new-window: ${REPLY:-herdr-app do terminal.peek failed}" >&2
+    hc kill "$TERMINAL" >/dev/null 2>&1
+    exit 1
 fi
 
 echo "mux-new-window: not running inside the Herdr app or Rex" >&2

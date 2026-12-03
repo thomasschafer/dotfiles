@@ -11,7 +11,7 @@
 # key names (no `:` or capitals), so the app's own `terminal.type` types
 # the text instead.
 
-USAGE="Usage: $(basename "$0") [--close-self] <text>"
+USAGE="Usage: ${0##*/} [--close-self] <text>"
 
 CLOSE_SELF=false
 if [ "$1" = "--close-self" ]; then
