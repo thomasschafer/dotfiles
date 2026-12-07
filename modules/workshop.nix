@@ -113,7 +113,7 @@ in
       [run]
       timeout_secs = 300
 
-      # Private packs of things to learn, which the author tops up when asked.
+      # Private packs of things to learn, which the author tops up as they're practised.
       [learning]
       packs = ["${home}/Development/Personal/learning-pack", "${home}/Development/Personal/haskell-pack"]
       # About three hours a week, with reviews capped so they leave room for the rest.
@@ -126,8 +126,8 @@ in
       # provider catches mistakes the writer's would share.
       writer = { provider = "claude", model = "opus" }
       reviewer = { provider = "antigravity", model = "gemini-4-neon-high" }
-      # Not run on a schedule for now: there are more items waiting than are being practised. Top
-      # up from the app, under Packs, when that changes.
+      # It checks nightly and writes only once fewer than two weeks' worth of untried items are left,
+      # at the pace new ones are being started: Workshop's default.
       max_items = 10
 
       # Helix's keybindings, as in ../helix; a device can turn them off in the app.
