@@ -139,6 +139,7 @@ in
       color-modes = true
       smart-tab.enable = false
       indent-guides.render = true
+      keep-indent-on-escape = true
 
       ${helixKeys "normal"}
       ${helixKeys "select"}
