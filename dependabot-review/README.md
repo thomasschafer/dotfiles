@@ -8,11 +8,11 @@ In scope: repos owned by my account, not forks, not archived, with a `.github/de
 
 - `cleanup-archived`: one-off Phase 0 clean-up of Dependabot PRs on archived repos.
 - `config-prs`: Phase 1, opens a PR per repo aligning its Dependabot config with `templates/`.
-- `run`: scheduler entry point with the run guard, staleness alert and logging.
+- `run`: scheduler entry point with the run guard, failure and staleness alerts, and logging.
 - `review-all`: reviews every open Dependabot PR, one at a time.
 - `review-pr`: reviews one PR and carries out the outcome.
 - `prompts/`, `verdict-schema.json`: what Claude is asked and must return.
-- `config.sh`: dry-run flag, model, caps, cooldown and Todoist IDs.
+- `config.sh`: dry-run flag, model, caps, cooldown and Todoist IDs. The 10-day staleness limit is set in `nix/home.nix`.
 - `nix/home.nix`: tools, plus the hourly launchd agent.
 
 ## Setup
@@ -32,7 +32,7 @@ The dotfiles install the `claude` CLI at `~/.local/bin/claude`, which is the pat
 
 ## How it runs
 
-The trigger fires hourly, at login and after waking. `run` exits straight away unless no run has succeeded since the most recent Friday 20:00 local time, GitHub is reachable and no other run holds the lock. If the last success is more than 10 days old, it creates a Todoist task.
+The trigger fires hourly, at login and after waking. `run` exits straight away unless no run has succeeded since the most recent Friday 20:00 local time, the network is up and no other run holds the lock. It records each success and failure with `job-health` (see `modules/agents-status.nix`). A failed run sends a macOS notification, at most once a day. If the last success is more than 10 days old, `run` also sends a notification and creates a Todoist task, and `agents-status` reports the job as overdue when a shell starts.
 
 For each PR, `review-pr` checks out the head commit and runs `claude -p` with a pinned model, turn and spend caps, and an allowlist of tools. Claude gets no GitHub or Todoist token and no MCP servers. Builds and tests run through a wrapper that starts a container in a dedicated colima VM. Only `~/.local/state/dependabot-review/work` is mounted into that VM, so containers can't see your home directory, keychain or SSH keys.
 
@@ -44,7 +44,7 @@ Claude returns a verdict: merge, fix, split or flag. `review-pr` then checks it 
 
 A revision that has already been reviewed is skipped, using a hidden marker in the PR comment. Todoist tasks are deduplicated by PR URL.
 
-State, logs (kept for 28 days) and checkouts live in `~/.local/state/dependabot-review/`.
+State, logs (kept for 28 days) and checkouts live in `~/.local/state/dependabot-review/`. The time of the last success is kept by `job-health`, in `~/.local/state/job-health/dependabot-review/`.
 
 ## Running by hand
 

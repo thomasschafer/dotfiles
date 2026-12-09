@@ -11,6 +11,7 @@
 let
   src = ./..;
   stateDir = "${config.home.homeDirectory}/.local/state/dependabot-review";
+  caBundle = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
   tools = with pkgs; [
     bash
     colima
@@ -22,6 +23,7 @@ let
     lima
     yq-go
     (callPackage ../../tools/secret.nix { })
+    config.agentsStatus.jobHealthPackage
   ];
   path = lib.concatStringsSep ":" [
     (lib.makeBinPath tools)
@@ -51,8 +53,19 @@ in
       ProcessType = "Background";
       StandardOutPath = "${stateDir}/launchd.log";
       StandardErrorPath = "${stateDir}/launchd.log";
-      EnvironmentVariables.PATH = path;
+      EnvironmentVariables = {
+        PATH = path;
+        # Nix's curl and git find CA certificates through these, and launchd doesn't set them.
+        NIX_SSL_CERT_FILE = caBundle;
+        SSL_CERT_FILE = caBundle;
+      };
     };
+  };
+
+  agentsStatus.scheduledJobs.dependabot-review = {
+    # Runs weekly, so this allows a few days' slack before alerting.
+    maxAgeDays = 10;
+    logs = "${stateDir}/logs";
   };
 
 }

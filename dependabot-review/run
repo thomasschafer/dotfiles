@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Scheduler entry point, triggered hourly and at login. Exits quietly unless a run is
-# due (none has succeeded since the most recent Friday 20:00), GitHub is reachable and
-# no other run holds the lock. Alerts Todoist if no run has succeeded for too long.
+# due (none has succeeded since the most recent Friday 20:00), the network is up and
+# no other run holds the lock. Successes and failures are recorded with job-health,
+# which sends a macOS notification when a run fails or none has succeeded for too long;
+# the latter also creates a Todoist task.
 #
 # Usage: run [--force]   --force skips the weekly check, for running by hand.
 
@@ -11,6 +13,8 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 source "$script_dir/lib.sh"
 
+JOB_NAME=dependabot-review
+
 force=false
 case "${1:-}" in
     --force) force=true ;;
@@ -18,12 +22,40 @@ case "${1:-}" in
     *) die "usage: run [--force]" ;;
 esac
 
+# Without job-health nothing below could report a failure, so fail before relying on it.
+require_commands job-health
+
+lock_dir="$STATE_DIR/lock"
+holds_lock=false
+started_colima=false
+log_file=""
+on_exit() {
+    local status=$?
+    if [ "$started_colima" = true ]; then
+        stop_colima
+    fi
+    if [ "$holds_lock" = true ]; then
+        rm -rf "$lock_dir"
+    fi
+    if [ "$status" -ne 0 ]; then
+        job-health failed "$JOB_NAME" \
+            "Run failed with exit status $status. See ${log_file:-$STATE_DIR/launchd.log}." ||
+            log "Could not report the failure with job-health"
+    fi
+}
+trap on_exit EXIT
+
 require_commands gh git jq curl claude colima docker secret
 
 mkdir -p "$STATE_DIR/logs" "$WORK_DIR"
 use_job_docker_config
 
-lock_dir="$STATE_DIR/lock"
+# Checked before anything that needs the network, so a run that keeps failing early is still
+# reported.
+overdue_status=0
+overdue_report=$(job-health check --notify "$JOB_NAME") || overdue_status=$?
+[ "$overdue_status" -le 1 ] || die "job-health check failed with exit status $overdue_status"
+
 if ! mkdir "$lock_dir" 2>/dev/null; then
     holder=$(cat "$lock_dir/pid" 2>/dev/null || true)
     if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
@@ -33,39 +65,28 @@ if ! mkdir "$lock_dir" 2>/dev/null; then
     rm -rf "$lock_dir"
     mkdir "$lock_dir" 2>/dev/null || exit 0
 fi
+holds_lock=true
 echo $$ >"$lock_dir/pid"
 export DEPENDABOT_REVIEW_RUN_PID=$$
 
-started_colima=false
-on_exit() {
-    if [ "$started_colima" = true ]; then
-        stop_colima
-    fi
-    rm -rf "$lock_dir"
-}
-trap on_exit EXIT
-
-curl -fsS --max-time 10 -o /dev/null https://api.github.com/zen || exit 0
-
-now=$(date +%s)
-[ -f "$STATE_DIR/installed-at" ] || echo "$now" >"$STATE_DIR/installed-at"
-last_success=$(cat "$STATE_DIR/last-success" 2>/dev/null || echo 0)
-[[ "$last_success" =~ ^[0-9]+$ ]] || die "corrupt $STATE_DIR/last-success"
+github_status=0
+curl -fsS --max-time 10 -o /dev/null https://api.github.com/zen || github_status=$?
+case "$github_status" in
+    0) ;;
+    # Couldn't resolve the host, couldn't connect, timed out or the connection dropped: most
+    # likely offline, so try again on the next trigger.
+    6 | 7 | 28 | 56) exit 0 ;;
+    *) die "could not reach GitHub (curl exit status $github_status)" ;;
+esac
 
 TODOIST_TOKEN=$(secret get "$TODOIST_TOKEN_SECRET")
 export TODOIST_TOKEN
 
-reference="$last_success"
-[ "$reference" -gt 0 ] || reference=$(cat "$STATE_DIR/installed-at")
-if [ $((now - reference)) -gt $((STALE_AFTER_DAYS * 86400)) ]; then
-    days=$(((now - reference) / 86400))
-    last_success_text=never
-    [ "$last_success" -gt 0 ] && last_success_text=$(epoch_to_utc_rfc3339 "$last_success")
-    todoist_flag unhealthy "dependabot-review: no successful run for $days days" \
-        "Last success: $last_success_text. Logs are in $STATE_DIR/logs." \
-        "dependabot-review: no successful run"
+if [ -n "$overdue_report" ]; then
+    todoist_flag unhealthy "dependabot-review: no successful run" "$overdue_report"
 fi
 
+last_success=$(job-health last-success "$JOB_NAME")
 if [ "$force" = false ] && [ "$last_success" -ge "$(last_friday_20_epoch)" ]; then
     exit 0
 fi
@@ -83,6 +104,6 @@ log "Run starting, logging to $log_file"
     "$script_dir/review-all"
 } >>"$log_file" 2>&1
 
-date +%s >"$STATE_DIR/last-success"
+job-health succeeded "$JOB_NAME"
 log "Run succeeded"
 find "$STATE_DIR/logs" -name 'run-*.log' -mtime +"$LOG_RETENTION_DAYS" -delete
