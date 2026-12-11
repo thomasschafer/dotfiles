@@ -55,6 +55,7 @@ State, logs (kept for 28 days) and checkouts live in `~/.local/state/dependabot-
 ./review-pr --preview owner/repo 123  # review one PR; print actions instead of taking them
 ./review-pr owner/repo 123            # review one PR, honouring DRY_RUN
 ./review-pr --live owner/repo 123     # review one PR and act on it, even while DRY_RUN is on
+./review-pr --again owner/repo 123    # review one PR even if its head was already reviewed
 ./run --force                         # full run now, ignoring the weekly guard
 ```
 

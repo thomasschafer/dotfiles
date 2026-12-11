@@ -4,10 +4,11 @@
 # it only returns a verdict and, for fixes and splits, leaves changes in the working tree.
 # This script checks those changes against fixed rules before pushing or merging anything.
 #
-# Usage: review-pr [--preview | --live] <owner/repo> <number>
+# Usage: review-pr [--preview | --live] [--again] <owner/repo> <number>
 #   --preview  review as in dry-run mode, but print comments, labels and Todoist tasks
 #              instead of creating them. Uses your normal gh login if GH_TOKEN is unset.
 #   --live     act for real on this PR, whatever DRY_RUN is set to.
+#   --again    review even if this revision has already been reviewed.
 # Reads GH_TOKEN and TODOIST_TOKEN from the keychain unless they're already set, and
 # starts the colima VM if it isn't running. Called by review-all; can be run by hand.
 
@@ -17,19 +18,23 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 source "$script_dir/lib.sh"
 
+usage="usage: review-pr [--preview | --live] [--again] <owner/repo> <number>"
 preview=false
-case "${1:-}" in
-    --preview)
-        preview=true
-        DRY_RUN=true
-        shift
-        ;;
-    --live)
-        DRY_RUN=false
-        shift
-        ;;
-esac
-[ $# -eq 2 ] || die "usage: review-pr [--preview | --live] <owner/repo> <number>"
+again=false
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --preview)
+            preview=true
+            DRY_RUN=true
+            ;;
+        --live) DRY_RUN=false ;;
+        --again) again=true ;;
+        -*) die "$usage" ;;
+        *) break ;;
+    esac
+    shift
+done
+[ $# -eq 2 ] || die "$usage"
 repo="$1"
 number="$2"
 [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "invalid repo: $repo"
@@ -92,7 +97,7 @@ summary=$(summarise_dependabot_title "$title")
 repo_short="${repo#*/}"
 marker=$(review_marker "$head_sha")
 
-if jq -e --arg m "$marker" 'any(.comments[]; .body | contains($m))' <<<"$pr" >/dev/null; then
+if [ "$again" = false ] && jq -e --arg m "$marker" 'any(.comments[]; .body | contains($m))' <<<"$pr" >/dev/null; then
     log "$repo#$number: head $head_sha already reviewed, skipping"
     exit 0
 fi
