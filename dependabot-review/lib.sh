@@ -234,6 +234,24 @@ todoist_open_task_mentioning() {
         <<<"$tasks" >/dev/null
 }
 
+# Closes open tasks in the Dependabot section whose PR has been merged or closed.
+todoist_close_resolved() {
+    local tasks id url state
+    tasks=$(todoist_get_all "/tasks?project_id=$TODOIST_PROJECT_ID&section_id=$TODOIST_SECTION_ID") ||
+        die "could not list Todoist tasks"
+    while IFS=$'\t' read -r id url; do
+        [ -n "$url" ] || continue
+        state=$(gh pr view "$url" --json state --jq .state) || die "could not read $url"
+        case "$state" in
+            MERGED | CLOSED)
+                todoist_api POST "/tasks/$id/close" >/dev/null || die "failed to close Todoist task $id"
+                log "Todoist: closed the task for $url, which is now $state"
+                ;;
+        esac
+    done < <(jq -r '.[] | [.id, ((.description // "")
+        | capture("(?<u>https://github\\.com/[^/[:space:]]+/[^/[:space:]]+/pull/[0-9]+)")?.u // "")] | @tsv' <<<"$tasks")
+}
+
 # Usage: todoist_flag <kind> <title> <description> [dedupe-key]
 # kind: urgent | broken | review | config | unhealthy
 # Skips creation if an open task already mentions dedupe-key (defaults to the title).

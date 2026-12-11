@@ -21,7 +21,8 @@ Enabling `enableDependabotReview` for a host, then running `./setup.sh <host>` o
 
 - GitHub: a fine-grained token. Set the resource owner to your account and give it access to all repos, with these permissions:
   - Contents, Pull requests: read and write
-  - Checks, Actions, Commit statuses: read
+  - Actions: read and write, to re-run jobs that hit a runner problem
+  - Checks, Commit statuses: read
 
   Don't grant Administration or Workflows.
 - Todoist: your API token, from Settings, Integrations, Developer.
@@ -36,13 +37,15 @@ The trigger fires hourly, at login and after waking. `run` exits straight away u
 
 For each PR, `review-pr` checks out the head commit and runs `claude -p` with a pinned model, turn and spend caps, and an allowlist of tools. Claude gets no GitHub or Todoist token and no MCP servers. Builds and tests run through a wrapper that starts a container in a dedicated colima VM. Only `~/.local/state/dependabot-review/work` is mounted into that VM, so containers can't see your home directory, keychain or SSH keys.
 
+Before the review, `review-pr` waits for CI. The checks that gate merging are the base branch's required checks or, in a repo without any, every check on the commit, once all its workflows have finished. If a workflow run had a runner problem, meaning a job was cancelled or failed without running a step, its failed jobs are re-run once. If CI still fails and the PR is behind its base, `review-pr` merges the base into it and waits for CI again, since the failure is often one the base has since fixed.
+
 Claude returns a verdict: merge, fix, split or flag. `review-pr` then checks it against fixed rules before acting:
 
-- It only merges when every required check passes on the exact reviewed commit. Repos without required checks are never merged.
+- It only merges when every gating check passes on the reviewed commit. If the base requires branches to be up to date and the PR is behind, it first merges the base in and waits for the checks to pass again. A commit with no checks at all is never merged.
 - Fixes may not touch manifests, lockfiles or `.github`, delete files, add ignore or allow annotations, or remove test assertions. They can also cover CI breakages unrelated to the update, such as a new toolchain lint, with one commit per cause.
 - Splits may only change manifests and lockfiles that the original PR changed.
 
-A revision that has already been reviewed is skipped, using a hidden marker in the PR comment. Todoist tasks are deduplicated by PR URL.
+A revision that has already been reviewed is skipped, using a hidden marker in the PR comment. Todoist tasks are deduplicated by PR URL, and at the end of each run, tasks whose PR has been merged or closed are completed.
 
 State, logs (kept for 28 days) and checkouts live in `~/.local/state/dependabot-review/`. The time of the last success is kept by `job-health`, in `~/.local/state/job-health/dependabot-review/`.
 

@@ -174,40 +174,117 @@ merge_pr() {
 
 # CI
 
-# Usage: ci_state <sha>  -> passing | failing | pending | none
-ci_state() {
+# Usage: check_states <sha>
+# Prints a JSON array of {name, state, run_id} for the checks that gate merging, where state
+# is pass, fail or pending and run_id is the Actions workflow run, if any. The gating checks
+# are the required ones or, in a repo without required checks, every check on the commit.
+check_states() {
     local sha="$1" runs statuses
-    if [ -z "$required" ]; then
-        echo none
-        return
-    fi
     runs=$(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" --jq '.check_runs')
     statuses=$(gh api "repos/$repo/commits/$sha/status" --jq '.statuses')
-    jq -rn --argjson runs "$runs" --argjson statuses "$statuses" --arg required "$required" '
+    jq -n --argjson runs "$runs" --argjson statuses "$statuses" --arg required "$required" '
         ($required | split("\n") | map(select(. != ""))) as $req
-        | [ $req[] as $name
+        | (if ($req | length) > 0 then $req
+           else [$runs[].name, $statuses[].context] | unique end) as $names
+        | [ $names[] as $name
             | ([$runs[] | select(.name == $name)] | max_by(.id)) as $run
             | ([$statuses[] | select(.context == $name)] | first) as $status
             | if $run != null then
-                if $run.status != "completed" then "pending"
-                elif ($run.conclusion | IN("success", "neutral", "skipped")) then "pass"
-                else "fail" end
+                {name: $name,
+                 state: (if $run.status != "completed" then "pending"
+                    elif ($run.conclusion | IN("success", "neutral", "skipped")) then "pass"
+                    else "fail" end),
+                 run_id: (if $run.app.slug == "github-actions"
+                    then ($run.details_url // "" | capture("/actions/runs/(?<id>[0-9]+)")?.id)
+                    else null end)}
               elif $status != null then
-                if $status.state == "success" then "pass"
-                elif $status.state == "pending" then "pending"
-                else "fail" end
-              else "pending" end ]
-        | if any(. == "fail") then "failing"
-          elif all(. == "pass") then "passing"
-          else "pending" end'
+                {name: $name,
+                 state: (if $status.state == "success" then "pass"
+                    elif $status.state == "pending" then "pending"
+                    else "fail" end),
+                 run_id: null}
+              else {name: $name, state: "pending", run_id: null} end ]'
+}
+
+# Usage: ci_overall <check-states>  -> passing | failing | pending | none
+ci_overall() {
+    jq -r 'if length == 0 then "none"
+        elif any(.[]; .state == "fail") then "failing"
+        elif all(.[]; .state == "pass") then "passing"
+        else "pending" end' <<<"$1"
+}
+
+# Usage: workflows_running <sha>
+# Succeeds if a workflow run for <sha> hasn't finished. Without required checks, a passing
+# set of checks only counts once every workflow is done, since a slow workflow may not have
+# created its checks yet.
+workflows_running() {
+    gh api "repos/$repo/actions/runs?head_sha=$1&per_page=100" \
+        --jq 'any(.workflow_runs[]; .status != "completed")' | grep -qx true
+}
+
+# Usage: run_status <run-id>  -> queued | in_progress | completed | ...
+run_status() {
+    gh api "repos/$repo/actions/runs/$1" --jq .status
+}
+
+# Usage: has_infra_failure <run-id>
+# Succeeds if a job in the workflow run was cancelled, or failed without running a step.
+# Those are runner problems, such as GitHub having no macOS runner free, not code problems.
+has_infra_failure() {
+    gh api "repos/$repo/actions/runs/$1/jobs?per_page=100" --jq '
+        any(.jobs[]; .conclusion == "cancelled"
+            or (.conclusion == "failure"
+                and ([.steps[]? | select(.conclusion != null and .conclusion != "skipped")] | length == 0)))' |
+        grep -qx true
 }
 
 # Usage: wait_for_ci <sha>  -> passing | failing | none | timeout
+# Re-runs the failed jobs of a workflow run once if it had a runner problem.
 wait_for_ci() {
-    local sha="$1" deadline state
-    deadline=$(($(date +%s) + CI_TIMEOUT_MINUTES * 60))
+    local sha="$1" start deadline checks state name run_id status
+    local rerun=" " waiting
+    start=$(date +%s)
+    deadline=$((start + CI_TIMEOUT_MINUTES * 60))
     while :; do
-        state=$(ci_state "$sha")
+        checks=$(check_states "$sha")
+        state=$(ci_overall "$checks")
+        if [ "$state" = failing ]; then
+            waiting=false
+            while IFS=$'\t' read -r name run_id; do
+                if [ -z "$run_id" ]; then
+                    state=failing waiting=false
+                    break
+                fi
+                status=$(run_status "$run_id")
+                if [[ "$rerun" == *" $run_id "* ]]; then
+                    # The re-run is in progress; once it completes, a failure is real.
+                    [ "$status" != completed ] && { waiting=true; continue; }
+                elif has_infra_failure "$run_id"; then
+                    if [ "$status" != completed ]; then
+                        waiting=true
+                        continue
+                    fi
+                    if gh api -X POST "repos/$repo/actions/runs/$run_id/rerun-failed-jobs" >/dev/null; then
+                        log "$repo#$number: $name hit a runner problem, re-running the failed jobs in run $run_id"
+                        rerun+="$run_id "
+                        waiting=true
+                        continue
+                    fi
+                    log "$repo#$number: could not re-run run $run_id; the token needs Actions: read and write"
+                fi
+                waiting=false
+                break
+            done < <(jq -r '.[] | select(.state == "fail") | [.name, (.run_id // "")] | @tsv' <<<"$checks")
+            [ "$waiting" = true ] && state=pending
+        fi
+        if [ "$state" = passing ] && [ -z "$required" ] && workflows_running "$sha"; then
+            state=pending
+        fi
+        # A commit pushed a moment ago may not have any checks yet.
+        if [ "$state" = none ] && [ $(($(date +%s) - start)) -lt "$CHECKS_APPEAR_SECONDS" ]; then
+            state=pending
+        fi
         if [ "$state" != pending ]; then
             echo "$state"
             return
@@ -220,12 +297,73 @@ wait_for_ci() {
     done
 }
 
+# Usage: merge_state  -> GitHub's mergeStateStatus for the PR, such as BEHIND or CLEAN
+merge_state() {
+    local state
+    for _ in 1 2 3 4; do
+        state=$(gh pr view "$number" -R "$repo" --json mergeStateStatus --jq .mergeStateStatus)
+        [ "$state" = UNKNOWN ] || break
+        sleep 10
+    done
+    printf '%s\n' "$state"
+}
+
+# Usage: behind_base  -> succeeds if the base branch has commits the PR head lacks
+behind_base() {
+    local behind
+    behind=$(gh api "repos/$repo/compare/$base_ref...$head_sha" --jq .behind_by) ||
+        die "could not compare $repo#$number with $base_ref"
+    [ "$behind" -gt 0 ]
+}
+
+# Merges the base branch into the PR branch on GitHub and waits for the new head.
+# Sets head_sha and marker. GitHub refuses if the merge would bring in workflow changes,
+# since the token has no Workflows permission.
+update_branch() {
+    local old="$head_sha" new=""
+    gh api -X PUT "repos/$repo/pulls/$number/update-branch" -f expected_head_sha="$old" >/dev/null ||
+        return 1
+    for _ in $(seq 1 24); do
+        new=$(gh pr view "$number" -R "$repo" --json headRefOid --jq .headRefOid)
+        [ "$new" != "$old" ] && break
+        sleep 5
+    done
+    [ "$new" != "$old" ] || return 1
+    head_sha="$new"
+    marker=$(review_marker "$head_sha")
+    log "$repo#$number: brought up to date with $base_ref at $head_sha"
+}
+
+# Merges the PR at head_sha. If the base requires branches to be up to date and the PR is
+# behind, brings it up to date and waits for CI first. On failure, sets merge_problem.
+merge_head() {
+    local ci
+    merge_problem=""
+    if [ "$(merge_state)" = BEHIND ]; then
+        if ! update_branch; then
+            merge_problem="could not bring the branch up to date with $base_ref"
+            return 1
+        fi
+        ci=$(wait_for_ci "$head_sha")
+        if [ "$ci" != passing ]; then
+            merge_problem="CI is $ci after bringing the branch up to date"
+            return 1
+        fi
+    fi
+    if ! merge_pr "$number" "$head_sha" >&2; then
+        merge_problem="merge failed"
+        return 1
+    fi
+}
+
 write_ci_context() {
-    local sha="$1" state="$2" run_ids run_id
+    local sha="$1" state="$2" run_ids run_id gating
+    gating=$(check_states "$sha")
     gh api "repos/$repo/commits/$sha/check-runs?per_page=100" \
         --jq '[.check_runs[] | {name, status, conclusion, details_url}]' |
-        jq --arg state "$state" --arg required "$required" \
-            '{overall: $state, required: ($required | split("\n") | map(select(. != ""))), check_runs: .}' \
+        jq --arg state "$state" --argjson gating "$gating" --arg mode "${required:+required}" \
+            '{overall: $state, gating_checks: (if $mode == "" then "all" else "required" end),
+              gating: [$gating[] | {name, state}], check_runs: .}' \
             >"$context_dir/ci.json"
     if [ "$state" = failing ]; then
         run_ids=$(jq -r '.check_runs[] | select(.conclusion == "failure") | .details_url
@@ -497,7 +635,7 @@ do_merge() {
         return
     fi
     if [ "$ci" = none ]; then
-        flag review "no required CI checks, so not merging" "$reasoning" ""
+        flag review "no CI checks ran, so not merging" "$reasoning" ""
         return
     fi
     if [ "$ci" != passing ]; then
@@ -508,17 +646,17 @@ do_merge() {
         post_comment "would merge" "$reason"$'\n\n'"$reasoning"
         return
     fi
-    if merge_pr "$number" "$head_sha"; then
+    if merge_head; then
         post_comment "merged" "$reason"$'\n\n'"$reasoning"
         log "$repo#$number: merged"
     else
-        flag broken "merge failed" "$reasoning" ""
+        flag broken "$merge_problem" "$reasoning" ""
     fi
 }
 
 do_fix() {
     local verdict="$1"
-    local reason reasoning tried problem new_sha ci
+    local reason reasoning tried problem ci
     reason=$(jq -r .reason <<<"$verdict")
     reasoning=$(jq -r .reasoning <<<"$verdict")
     tried=$(jq -r .tried <<<"$verdict")
@@ -531,10 +669,6 @@ do_fix() {
     fi
     local plan
     plan=$(commit_plan_summary "$verdict")
-    if [ "$required" = "" ]; then
-        flag review "no required CI checks, so not merging a fix" "$reasoning"$'\n\n'"$(diff_details "$checkout")" "$tried"
-        return
-    fi
     if [ "$DRY_RUN" = true ]; then
         post_comment "would push a fix and merge if CI passes" \
             "$reason"$'\n\n'"$reasoning"$'\n\n'"Commits:"$'\n'"$plan"$'\n\n'"$(diff_details "$checkout")"
@@ -553,19 +687,19 @@ do_fix() {
         flag broken "could not push the fix" "$reasoning" "$tried"
         return
     fi
-    new_sha=$(git -C "$checkout" rev-parse HEAD)
-    marker=$(review_marker "$new_sha")
-    log "$repo#$number: pushed fix $new_sha, waiting for CI"
-    ci=$(wait_for_ci "$new_sha")
+    head_sha=$(git -C "$checkout" rev-parse HEAD)
+    marker=$(review_marker "$head_sha")
+    log "$repo#$number: pushed fix $head_sha, waiting for CI"
+    ci=$(wait_for_ci "$head_sha")
     if [ "$ci" != passing ]; then
-        flag broken "CI is $ci after pushing a fix" "$reasoning" "$tried; pushed $new_sha"
+        flag broken "CI is $ci after pushing a fix" "$reasoning" "$tried; pushed $head_sha"
         return
     fi
-    if merge_pr "$number" "$new_sha"; then
+    if merge_head; then
         post_comment "fixed and merged" "$reason"$'\n\n'"$reasoning"$'\n\n'"Commits:"$'\n'"$plan"
         log "$repo#$number: fixed and merged"
     else
-        flag broken "merge failed after fix" "$reasoning" "$tried; pushed $new_sha"
+        flag broken "$merge_problem after fix" "$reasoning" "$tried; pushed $head_sha"
     fi
 }
 
@@ -584,11 +718,9 @@ do_split() {
     fi
     keep_list=$(jq -r '.keep[] | "- \(.name) \(.version)"' <<<"$verdict")
 
-    if [ "$DRY_RUN" = true ] || [ -z "$required" ]; then
-        local not_split="Would split"
-        [ -z "$required" ] && not_split="Not splitting, as there are no required CI checks"
+    if [ "$DRY_RUN" = true ]; then
         flag review "held back from split: $(jq -r '[.held_back[].name] | join(", ")' <<<"$verdict")" \
-            "$not_split. Bumps to keep:"$'\n'"$keep_list"$'\n\n'"Held back:"$'\n'"$held_back"$'\n\n'"$reasoning" ""
+            "Would split. Bumps to keep:"$'\n'"$keep_list"$'\n\n'"Held back:"$'\n'"$held_back"$'\n\n'"$reasoning" ""
         return
     fi
 
@@ -652,6 +784,15 @@ if [ "$mergeable" = CONFLICTING ]; then
 fi
 
 ci=$(wait_for_ci "$head_sha")
+# CI often fails because the PR was branched from a broken base that has since been fixed,
+# so bring a failing PR up to date before spending a review on it.
+if [ "$ci" = failing ] && [ "$DRY_RUN" = false ] && behind_base; then
+    if update_branch; then
+        ci=$(wait_for_ci "$head_sha")
+    else
+        log "$repo#$number: could not bring the branch up to date with $base_ref"
+    fi
+fi
 if [ "$ci" = timeout ]; then
     flag broken "CI did not finish within $CI_TIMEOUT_MINUTES minutes" "Required checks were still pending." ""
     exit 0

@@ -15,6 +15,8 @@ COOLDOWN_DAYS=5
 LOG_RETENTION_DAYS=28
 # Longest wait for CI after pushing a fix or split commit.
 CI_TIMEOUT_MINUTES=45
+# How long to wait for a commit's first checks to appear before deciding it has none.
+CHECKS_APPEAR_SECONDS=180
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dependabot-review"
 # Only this directory is mounted into the container VM.
