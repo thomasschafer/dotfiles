@@ -302,6 +302,15 @@ wait_for_ci() {
     done
 }
 
+# Exits successfully if the PR has merged, for instance through the repo's own auto-merge
+# workflow once CI passed, which also deletes the branch.
+exit_if_merged() {
+    if [ "$(gh pr view "$number" -R "$repo" --json state --jq .state)" = MERGED ]; then
+        log "$repo#$number: already merged"
+        exit 0
+    fi
+}
+
 # Usage: merge_state  -> GitHub's mergeStateStatus for the PR, such as BEHIND or CLEAN
 merge_state() {
     local state
@@ -350,12 +359,14 @@ merge_head() {
             return 1
         fi
         ci=$(wait_for_ci "$head_sha")
+        exit_if_merged
         if [ "$ci" != passing ]; then
             merge_problem="CI is $ci after bringing the branch up to date"
             return 1
         fi
     fi
     if ! merge_pr "$number" "$head_sha" >&2; then
+        exit_if_merged
         merge_problem="merge failed"
         return 1
     fi
@@ -532,7 +543,11 @@ session_failure_reason() {
     case "$subtype" in
         error_max_turns) echo "review hit the turn cap" ;;
         error_max_budget_usd) echo "review hit the spend cap" ;;
-        *) echo "review session failed ($subtype)" ;;
+        *)
+            local error
+            error=$(jq -r 'select(.is_error == true) | .result // empty' "$1" 2>/dev/null | head -n 1 | cut -c1-120)
+            echo "review session failed (${error:-$subtype})"
+            ;;
     esac
 }
 
@@ -696,6 +711,7 @@ do_fix() {
     marker=$(review_marker "$head_sha")
     log "$repo#$number: pushed fix $head_sha, waiting for CI"
     ci=$(wait_for_ci "$head_sha")
+    exit_if_merged
     if [ "$ci" != passing ]; then
         flag broken "CI is $ci after pushing a fix" "$reasoning" "$tried; pushed $head_sha"
         return
@@ -798,6 +814,7 @@ if [ "$ci" = failing ] && [ "$DRY_RUN" = false ] && behind_base; then
         log "$repo#$number: could not bring the branch up to date with $base_ref"
     fi
 fi
+exit_if_merged
 if [ "$ci" = timeout ]; then
     flag broken "CI did not finish within $CI_TIMEOUT_MINUTES minutes" "Required checks were still pending." ""
     exit 0
@@ -818,9 +835,18 @@ git_tool="$bin_dir/git"
 write_sandbox "$checkout" "$sandbox"
 write_git_tool "$checkout" "$git_tool"
 
-verdict=$(run_claude "$checkout" "$sandbox" "$git_tool" \
-    "$(render_prompt "$script_dir/prompts/review.md" "$sandbox" "CI_STATE=$ci" "GIT=$git_tool")" \
+review_prompt=$(render_prompt "$script_dir/prompts/review.md" "$sandbox" "CI_STATE=$ci" "GIT=$git_tool")
+verdict=$(run_claude "$checkout" "$sandbox" "$git_tool" "$review_prompt" \
     "$context_dir/result.json")
+# Retry once if the session errored rather than hitting a cap, as API errors are often brief.
+if [ -z "$verdict" ] && ! jq -e '.subtype | IN("error_max_turns", "error_max_budget_usd")' \
+    "$context_dir/result.json" >/dev/null 2>&1; then
+    log "$repo#$number: $(session_failure_reason "$context_dir/result.json"); retrying in a minute"
+    sleep 60
+    verdict=$(run_claude "$checkout" "$sandbox" "$git_tool" \
+        "$review_prompt" \
+        "$context_dir/result.json")
+fi
 if [ -z "$verdict" ]; then
     flag review "$(session_failure_reason "$context_dir/result.json")" \
         "The review did not finish, so nothing was merged." ""
