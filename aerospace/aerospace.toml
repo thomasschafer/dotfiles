@@ -238,6 +238,14 @@ run = 'move-node-to-workspace D'
 if.app-id = 'com.google.Chrome.app.cinhimbnkkaeohfgghhklpknlkffjgod'
 run = 'move-node-to-workspace M'
 
+[[on-window-detected]]
+if.app-id = 'com.google.Chrome.app.dhniknmokhaaomnkjiecilpciodljjgh'
+run = 'move-node-to-workspace Y'
+
+[[on-window-detected]]
+if.app-id = 'com.google.antigravity'
+run = 'move-node-to-workspace E'
+
 # Citrix windows are often untitled when detected, so citrix-windows.sh (see on-focus-changed)
 # routes and tiles them once they have a title
 [[on-window-detected]]
