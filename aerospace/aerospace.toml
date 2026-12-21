@@ -1,3 +1,12 @@
+config-version = 2
+
+# Workspaces that exist even when empty. monitor-workspaces.sh only arranges workspaces that
+# exist, so this should list every workspace with a key binding below.
+persistent-workspaces = [
+    'A', 'B', 'C', 'D', 'E', 'F', 'G', 'I', 'M', 'N', 'O',
+    'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
+]
+
 # You can use it to add commands that run after login to macOS user session.
 # 'start-at-login' needs to be 'true' for 'after-login-command' to work
 # Available commands: https://nikitabobko.github.io/AeroSpace/commands
