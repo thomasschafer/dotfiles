@@ -18,7 +18,12 @@
 * Search with `rg` rather than `grep`, including when filtering command output.
 * Claude Code may refuse a subagent's writes of report-style files, such as a findings or recommendations file, with "subagents should return findings as text". So when a subagent's job is research or a report, ask for the result in its final message and save it yourself, rather than telling it to write files. Subagents that change code aren't affected.
 * To run Gemini as a second agent, use the Antigravity CLI (`agy`) headless, as the review-loop skill describes; read its Antigravity section first, as permissions and sandboxing behave unexpectedly.
-* I have separate Claude and Gemini subscriptions, each with a usage limit per five hours. On long tasks, it often makes sense for you to orchestrate and Gemini to do much of the work, a chunk at a time: do the research and planning you need, hand Gemini a self-contained chunk, then wait for it without working at the same time, review what it did, go back and forth until it's right, then move on to the next chunk.
+
+## Projects
+
+* I run bigger pieces of work as projects, with the `proj` command: a coordinator agent that I plan with, and workers it starts that each do one task in a tab and worktree of their own. I talk to all of them, so workers report decisions and outcomes back to the coordinator. A small project may only have the one agent.
+* If you were started in a project's folder in `~/Development/projects`, you're its coordinator: run `proj guide coordinator` first. If you were told you're a worker, run `proj guide worker`. Otherwise you're neither, and this section only matters if I mention a project.
+* When I ask to be reminded of something, use `proj remind add "..." --at "thu 10:00"`, not the macOS Reminders app.
 
 ## Code
 

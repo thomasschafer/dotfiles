@@ -344,6 +344,11 @@ let
     # Herdr app (settings.json is merged by setHerdrAppSettings, as the app writes to it)
     ".config/herdr-app/keys.json".source = ../herdr-app/keys.json;
     ".config/herdr-app/layouts/compact.json".source = ../herdr-app/layouts/compact.json;
+    ".config/herdr-app/layouts/projects.json".source = ../herdr-app/layouts/projects.json;
+    # From the checkout, so the mod and the installed `proj` come from the same commit.
+    ".config/herdr-app/mods/projects".source =
+      config.lib.file.mkOutOfStoreSymlink "${devDir}/herdr-projects/mods/projects";
+    ".config/proj/config.toml".source = ../proj/config.toml;
     ".config/herdr-app/mods/caffeinate" = {
       source = ../herdr-app/mods/caffeinate;
       recursive = true;
@@ -419,6 +424,7 @@ in
   imports = [
     ./agents-status.nix
     ./deploy.nix
+    ./projects.nix
     ./rex.nix
     ./tailscale-serve.nix
   ]
@@ -721,6 +727,18 @@ in
         jqFilter = "'.[1] * .[0]'";
       };
 
+      cloneHerdrProjects = cloneRepo {
+        repo = "herdr-projects";
+        pull = true;
+      };
+
+      installProj = cargoInstallFromRepo {
+        repo = "herdr-projects";
+        cratePath = ".";
+        bin = "proj";
+        after = [ "cloneHerdrProjects" ];
+      };
+
       cloneKiosk = cloneRepo {
         repo = "kiosk";
         pull = true;
@@ -773,6 +791,7 @@ in
             "installHelix"
             "installScooter"
             "installHerdrCore"
+            "installProj"
             "installCargoSteelLib"
           ]
           ''
