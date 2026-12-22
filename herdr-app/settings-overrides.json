@@ -1,9 +1,13 @@
 {
   "font": "JetBrainsMono Nerd Font Mono",
   "font_size": 12,
+  "font_weight": 400,
+  "terminal_cell_width": 1.08,
+  "terminal_line_height": 1.04,
   "theme": "catppuccin-macchiato",
   "option_as_alt": "on",
   "background_opacity": 0.8,
   "background_opacity_cells": true,
-  "background_blur": 80
+  "background_blur": 80,
+  "notifications": "background"
 }
