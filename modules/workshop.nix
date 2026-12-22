@@ -92,6 +92,8 @@ in
   home.packages = [
     # For dictation, which is more accurate with code than phones' own speech recognition.
     pkgs.whisper-cpp
+    # The engine Workshop checks chess positions with, and plays them out against.
+    pkgs.stockfish
     # The deployed CLI, for `workshop doctor`, `workshop run` and so on.
     workshop
   ];
@@ -115,7 +117,7 @@ in
 
       # Private packs of things to learn, which the author tops up as they're practised.
       [learning]
-      packs = ["${home}/Development/Personal/learning-pack", "${home}/Development/Personal/haskell-pack"]
+      packs = ["${home}/Development/Personal/learning-pack", "${home}/Development/Personal/haskell-pack", "${home}/Development/Personal/chess-pack"]
       # About three hours a week, with reviews capped so they leave room for the rest.
       weekly_minutes = 180
       daily_reviews = 15
