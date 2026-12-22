@@ -40,4 +40,5 @@
     * Include diagrams where it will aid with understanding - multiple is fine if it helps with understanding.
     * In general, leave implementation detail to the diff. Don't list internal function, component or test names, describe refactor mechanics, or report test counts and lint/type-check results, unless there is a clear reason to include such information.
     * Do include what a reviewer can't get from the diff: dependencies on other PRs, merge or deploy ordering, clearly flagged to-dos for either before or after merging, intentional behaviour changes that could look like bugs, and anything a consumer could easily get wrong.
+    * If there are any todos, such as steps required either before merging or after, include these in a separate section. Include checkboxes so that they can be ticked off as they are completed, and make the ordering explicit.
 * When updating PR descriptions, first read the current description, as I may have updated it since you last read or wrote it.
