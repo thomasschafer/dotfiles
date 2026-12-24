@@ -53,6 +53,7 @@
     "cmd-shift-/": "app.help",
     "cmd-shift-[": "tab.prev",
     "cmd-shift-]": "tab.next",
+    "cmd-shift-b": "projects.sidebar",
     "cmd-shift-d": "pane.split:down",
     "cmd-shift-down": "pane.go:down",
     "cmd-shift-enter": "pane.zoom",

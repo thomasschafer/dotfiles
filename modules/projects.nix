@@ -15,8 +15,11 @@ let
   log = "${stateDir}/tick.log";
 
   tick = pkgs.writeShellScript "proj-tick" ''
-    # Not set up on this machine yet: `proj init` makes it.
-    [ -d "${home}/Development/projects/.git" ] || exit 0
+    # Not set up on this machine yet: `proj init` makes it. That's no failure to alert about.
+    if [ ! -d "${home}/Development/projects/.git" ]; then
+      job-health succeeded proj
+      exit 0
+    fi
     if error=$(proj tick 2>&1); then
       job-health succeeded proj
     else
@@ -43,6 +46,8 @@ in
       ProcessType = "Background";
       StandardOutPath = log;
       StandardErrorPath = log;
+      # launchd doesn't load Nix's profile, and Nix's Git can't check HTTPS servers without this.
+      EnvironmentVariables.SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
       EnvironmentVariables.PATH = lib.concatStringsSep ":" (
         [
           "${home}/.cargo/bin"
